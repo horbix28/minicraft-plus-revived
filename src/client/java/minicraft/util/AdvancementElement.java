@@ -1,5 +1,6 @@
 package minicraft.util;
 
+import minicraft.network.Multiplayer;
 import minicraft.core.World;
 import minicraft.entity.furniture.Chest;
 import minicraft.item.Inventory;
@@ -496,6 +497,7 @@ public class AdvancementElement {
 		 * Triggering and checking passes by another thread.
 		 */
 		public void trigger(AdvancementTriggerConditionHandler.AdvancementTriggerConditions conditions) {
+			if (Multiplayer.suppressAdvancements()) return; // Caused by a remote player.
 			if (!singleThreadNeeded()) executorService.submit(() -> trigger0(conditions));
 			else trigger0(conditions);
 		}

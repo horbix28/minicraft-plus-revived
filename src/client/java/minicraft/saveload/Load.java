@@ -557,6 +557,11 @@ public class Load {
 			Localization.changeLanguage(lang);
 		}
 
+		// Multiplayer
+		MultiplayerDisplay.savedIP = json.optString("savedIP", "");
+		MultiplayerDisplay.savedUUID = json.optString("savedUUID", "");
+		MultiplayerDisplay.savedUsername = json.optString("savedUsername", "");
+
 		SkinDisplay.setSelectedSkin(json.optString("skin", "minicraft.skin.paul"));
 		SkinDisplay.releaseSkins();
 
@@ -1072,7 +1077,7 @@ public class Load {
 
 			// Check for level of AirWizard
 			if (entityName.equals("AirWizard")) {
-				mobLvl = Integer.parseInt(stuff[3]);
+				mobLvl = Integer.parseInt(stuff[isLocalSave ? 3 : 4]); // The entity id comes first when sent over the network.
 			}
 
 			newEntity = getEntity(entityName.substring(entityName.lastIndexOf(".") + 1), mobLvl);

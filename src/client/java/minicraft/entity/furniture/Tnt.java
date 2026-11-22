@@ -1,5 +1,8 @@
 package minicraft.entity.furniture;
 
+import java.io.DataInputStream;
+import java.io.DataOutputStream;
+import java.io.IOException;
 import minicraft.core.io.Sound;
 import minicraft.entity.Direction;
 import minicraft.entity.Entity;
@@ -113,5 +116,19 @@ public class Tnt extends Furniture {
 		}
 
 		return false;
+	}
+
+	@Override
+	public void writeNetState(DataOutputStream out) throws IOException {
+		super.writeNetState(out);
+		out.writeBoolean(fuseLit);
+		out.writeInt(ftik);
+	}
+
+	@Override
+	public void readNetState(DataInputStream in) throws IOException {
+		super.readNetState(in);
+		fuseLit = in.readBoolean();
+		ftik = in.readInt();
 	}
 }

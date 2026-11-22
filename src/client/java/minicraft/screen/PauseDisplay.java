@@ -1,5 +1,6 @@
 package minicraft.screen;
 
+import minicraft.network.Multiplayer;
 import minicraft.core.Game;
 import minicraft.core.World;
 import minicraft.core.io.InputHandler;
@@ -30,12 +31,27 @@ public class PauseDisplay extends Display {
 		if (TutorialDisplayHandler.inQuests())
 			entries.add(new SelectEntry("minicraft.displays.quests", () -> Game.setDisplay(new QuestsDisplay())));
 
-		entries.add(new SelectEntry("minicraft.displays.pause.save", () -> {
-			Game.setDisplay(null);
-			new Save(WorldSelectDisplay.getWorldName());
-		}));
+		if (Multiplayer.isClient()) {
+			// The world belongs to the host, who also saves it.
+			entries.add(new SelectEntry("minicraft.displays.pause.disconnect", () -> {
+				ArrayList<ListEntry> items = new ArrayList<>(Arrays.asList(StringEntry.useLines("minicraft.displays.pause.disconnect_popup")));
+				items.add(new BlankEntry());
+				items.add(new SelectEntry("minicraft.displays.pause.display.exit_popup.cancel", Game::exitDisplay));
+				items.add(new SelectEntry("minicraft.displays.pause.disconnect", () -> {
+					World.onWorldExits();
+					Game.setDisplay(new TitleDisplay());
+				}));
+				Game.setDisplay(new PopupDisplay(new PopupDisplay.PopupConfig(null, null, 8), items.toArray(new ListEntry[0])));
+			}));
+		} else {
+			entries.add(new SelectEntry("minicraft.displays.host.title", () -> Game.setDisplay(new HostDisplay())));
+			entries.add(new SelectEntry("minicraft.displays.pause.save", () -> {
+				Game.setDisplay(null);
+				new Save(WorldSelectDisplay.getWorldName());
+			}));
+		}
 
-		entries.addAll(Arrays.asList(
+		if (!Multiplayer.isClient()) entries.addAll(Arrays.asList(
 			new SelectEntry("minicraft.displays.pause.menu", () -> {
 				ArrayList<ListEntry> items = new ArrayList<>(Arrays.asList(StringEntry.useLines("minicraft.displays.pause.display.exit_popup.0")));
 
@@ -48,8 +64,10 @@ public class PauseDisplay extends Display {
 				}));
 
 				Game.setDisplay(new PopupDisplay(new PopupDisplay.PopupConfig(null, null, 8), items.toArray(new ListEntry[0])));
-			}),
+			})
+		));
 
+		entries.addAll(Arrays.asList(
 			new BlankEntry(),
 
 			new StringEntry(upString, Color.GRAY, false),

@@ -1,12 +1,17 @@
 package minicraft.entity;
 
+import java.io.DataInputStream;
+import java.io.DataOutputStream;
+import java.io.IOException;
 import minicraft.core.Action;
+import minicraft.core.Game;
 import minicraft.core.Updater;
 import minicraft.entity.mob.Player;
 import minicraft.gfx.Rectangle;
 import minicraft.gfx.Screen;
 import minicraft.item.Item;
 import minicraft.level.Level;
+import minicraft.network.Multiplayer;
 import minicraft.network.Network;
 import minicraft.util.Logging;
 import org.jetbrains.annotations.Nullable;
@@ -277,7 +282,10 @@ public abstract class Entity implements Tickable {
 				if (!wasInside.contains(e)) { // Skips entities that were touched.
 					if (e != this) {
 						if (!blocked) blocked = e.blocks(this);
-						if (e instanceof Player) {
+						if (Multiplayer.isClient()) {
+							// The host decides what happens when entities touch.
+							if (this == Game.player) Multiplayer.onLocalTouch(e);
+						} else if (e instanceof Player) {
 							touchedBy(e);
 						} else {
 							e.touchedBy(this);
@@ -411,5 +419,29 @@ public abstract class Entity implements Tickable {
 	@Override
 	public final int hashCode() {
 		return eid;
+	}
+
+	/**
+	 * Multiplayer: triggers {@link #touchedBy(Entity)} from outside of this package.
+	 */
+	public static void touch(Entity target, Entity by) {
+		target.touchedBy(by);
+	}
+
+	/**
+	 * Multiplayer: writes the state a client needs to render this entity.
+	 * Subclasses with additional visual state should extend this (and {@link #readNetState}) symmetrically.
+	 */
+	public void writeNetState(DataOutputStream out) throws IOException {
+		out.writeInt(x);
+		out.writeInt(y);
+	}
+
+	/**
+	 * Multiplayer: reads the state written by {@link #writeNetState}.
+	 */
+	public void readNetState(DataInputStream in) throws IOException {
+		x = in.readInt();
+		y = in.readInt();
 	}
 }

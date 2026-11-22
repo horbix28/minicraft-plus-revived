@@ -1,11 +1,15 @@
 package minicraft.entity.furniture;
 
+import java.io.DataInputStream;
+import java.io.DataOutputStream;
+import java.io.IOException;
 import minicraft.core.Game;
 import minicraft.core.Updater;
 import minicraft.core.io.Localization;
 import minicraft.core.io.Settings;
 import minicraft.entity.Entity;
 import minicraft.entity.mob.Player;
+import minicraft.entity.mob.RemotePlayer;
 import minicraft.gfx.Color;
 import minicraft.gfx.Font;
 import minicraft.gfx.Screen;
@@ -100,6 +104,15 @@ public class DeathChest extends Chest {
 
 	@Override
 	public void touchedBy(Entity other) {
+		if (other instanceof RemotePlayer && ((RemotePlayer) other).session != null) {
+			// Multiplayer host: the items go to the remote player's own inventory.
+			for (Item i : inventory.getItems())
+				((RemotePlayer) other).session.giveItem(i);
+			inventory.clearInv();
+			remove();
+			Game.notifications.add(Localization.getLocalized("minicraft.notification.death_chest_retrieved"));
+			return;
+		}
 		if (other instanceof Player) {
 			Inventory playerInv = ((Player) other).getInventory();
 			for (Item i : inventory.getItems()) {
@@ -123,5 +136,17 @@ public class DeathChest extends Chest {
 	@Override
 	public Inventory getInventory() {
 		return inventory;
+	}
+
+	@Override
+	public void writeNetState(DataOutputStream out) throws IOException {
+		super.writeNetState(out);
+		out.writeInt(time);
+	}
+
+	@Override
+	public void readNetState(DataInputStream in) throws IOException {
+		super.readNetState(in);
+		time = in.readInt();
 	}
 }

@@ -1,5 +1,6 @@
 package minicraft.entity.furniture;
 
+import minicraft.network.Multiplayer;
 import minicraft.core.Game;
 import minicraft.core.Updater;
 import minicraft.core.io.Localization;
@@ -26,6 +27,13 @@ public class Bed extends Furniture {
 	 * Called when the player attempts to get in bed.
 	 */
 	public boolean use(Player player) {
+		if (Multiplayer.isOnline()) {
+			// Skipping the night would affect every player, so beds only set the spawn point in multiplayer.
+			player.spawnx = player.x >> 4;
+			player.spawny = player.y >> 4;
+			Game.notifications.add(Localization.getLocalized("minicraft.notification.multiplayer_spawn_set"));
+			return true;
+		}
 		if (checkCanSleep(player)) { // If it is late enough in the day to sleep...
 
 			// Set the player spawn coord. to their current position, in tile coords (hence " >> 4")

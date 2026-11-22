@@ -5,6 +5,7 @@ import minicraft.entity.furniture.Bed;
 import minicraft.entity.mob.Player;
 import minicraft.level.Level;
 import minicraft.network.Analytics;
+import minicraft.network.Multiplayer;
 import minicraft.saveload.Load;
 import minicraft.screen.AchievementsDisplay;
 import minicraft.screen.CraftingDisplay;
@@ -89,6 +90,7 @@ public class World extends Game {
 		} else {
 			player = new Player(null, input);
 		}
+		if (Multiplayer.isClient()) player.eid = Multiplayer.getClient().getPlayerEid(); // The host's id for this player.
 
 		if (levels[currentLevel] == null) return;
 
@@ -172,6 +174,48 @@ public class World extends Game {
 		Logging.WORLD.trace("World initialized.");
 	}
 
+	/**
+	 * Sets up the world received from a multiplayer host.
+	 * @return The new local player, which is not yet added to a level.
+	 */
+	public static Player initMultiplayerWorld(Level[] newLevels, int playerEid) {
+		Logging.WORLD.debug("Initializing multiplayer world...");
+		PlayerDeathDisplay.shouldRespawn = false;
+		levels = newLevels;
+		currentLevel = 3;
+		playerDeadTime = 0;
+		pendingLevelChange = 0;
+		onChangeAction = null;
+		Updater.asTick = 0;
+		Updater.notifications.clear();
+		Bed.removePlayers();
+		gameOver = false;
+		lastWorldEnterTime = System.currentTimeMillis();
+		Logging.WORLDNAMED = Logger.tag("World/MULTIPLAYER");
+		WorldSelectDisplay.setWorldName("", false);
+
+		player = new Player(null, input);
+		player.eid = playerEid;
+
+		// Tile initialization, e.g. for signs.
+		for (Level level : levels) {
+			if (level == null) continue;
+			for (int x = 0; x < level.w; ++x)
+				for (int y = 0; y < level.h; ++y)
+					minicraft.level.tile.Tiles.get(level.tiles[x + y * level.w]).onTileSet(level, x, y);
+		}
+
+		QuestsDisplay.resetGameQuests();
+		CraftingDisplay.resetRecipeUnlocks();
+		TutorialDisplayHandler.reset(false);
+		AdvancementElement.resetRecipeUnlockingElements();
+
+		Renderer.readyToRenderGameplay = true;
+		Renderer.signDisplayMenu = null;
+		PlayerDeathDisplay.shouldRespawn = true;
+		return player;
+	}
+
 	public static long getWorldSeed() {
 		return seed;
 	}
@@ -229,6 +273,7 @@ public class World extends Game {
 	 */
 	public static void onWorldExits() {
 		lastWorldExitTime = System.currentTimeMillis();
+		Multiplayer.shutdown();
 	}
 
 	public static long getLastWorldExitTime() {

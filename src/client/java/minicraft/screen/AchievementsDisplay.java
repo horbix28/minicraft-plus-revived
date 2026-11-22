@@ -1,5 +1,6 @@
 package minicraft.screen;
 
+import minicraft.network.Multiplayer;
 import minicraft.core.Game;
 import minicraft.core.io.InputHandler;
 import minicraft.core.io.Localization;
@@ -149,6 +150,7 @@ public class AchievementsDisplay extends Display {
 	}
 
 	private static boolean setAchievement(String id, boolean unlocked, boolean save, boolean allowCreative) {
+		if (unlocked && Multiplayer.redirectAchievement(id)) return false; // Earned by a remote player.
 		Achievement a = achievements.get(id);
 
 		// Return if it is in creative mode

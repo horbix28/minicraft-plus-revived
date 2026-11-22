@@ -1,5 +1,8 @@
 package minicraft.entity;
 
+import java.io.DataInputStream;
+import java.io.DataOutputStream;
+import java.io.IOException;
 import minicraft.entity.mob.Player;
 import minicraft.gfx.Color;
 import minicraft.gfx.Screen;
@@ -150,5 +153,21 @@ public class ItemEntity extends Entity implements ClientTickable {
 		List<String> prints = super.getDataPrints();
 		prints.add(0, item.toString());
 		return prints;
+	}
+
+	@Override
+	public void writeNetState(DataOutputStream out) throws IOException {
+		super.writeNetState(out);
+		out.writeInt(time);
+		out.writeFloat((float) zz);
+	}
+
+	@Override
+	public void readNetState(DataInputStream in) throws IOException {
+		super.readNetState(in);
+		time = in.readInt();
+		zz = in.readFloat();
+		xx = x;
+		yy = y;
 	}
 }

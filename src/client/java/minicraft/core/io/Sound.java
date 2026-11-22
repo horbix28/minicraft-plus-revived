@@ -1,5 +1,6 @@
 package minicraft.core.io;
 
+import minicraft.network.Multiplayer;
 import minicraft.core.CrashHandler;
 import minicraft.util.Logging;
 import org.jetbrains.annotations.Nullable;
@@ -153,6 +154,7 @@ public class Sound {
 	 * This method does safe check for {@link #play()}.
 	 */
 	public static void play(String key) {
+		if (Multiplayer.redirectSound(key)) return; // Caused by a remote player.
 		Sound sound = sounds.get(key);
 		if (sound != null) sound.play();
 	}

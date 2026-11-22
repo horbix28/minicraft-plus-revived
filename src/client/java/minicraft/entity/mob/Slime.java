@@ -1,5 +1,8 @@
 package minicraft.entity.mob;
 
+import java.io.DataInputStream;
+import java.io.DataOutputStream;
+import java.io.IOException;
 import minicraft.core.Game;
 import minicraft.core.io.Settings;
 import minicraft.entity.Direction;
@@ -73,5 +76,17 @@ public class Slime extends EnemyMob {
 		dropItem(1, Game.isMode("minicraft.settings.mode.score") ? 2 : 4 - Settings.getIdx("diff"), Items.get("slime"));
 
 		super.die(); // Parent death call
+	}
+
+	@Override
+	public void writeNetState(DataOutputStream out) throws IOException {
+		super.writeNetState(out);
+		out.writeInt(jumpTime);
+	}
+
+	@Override
+	public void readNetState(DataInputStream in) throws IOException {
+		super.readNetState(in);
+		jumpTime = in.readInt();
 	}
 }

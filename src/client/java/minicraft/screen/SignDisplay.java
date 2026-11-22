@@ -1,5 +1,6 @@
 package minicraft.screen;
 
+import minicraft.network.Multiplayer;
 import com.studiohartman.jamepad.ControllerButton;
 import minicraft.core.Game;
 import minicraft.core.io.ClipboardHandler;
@@ -45,12 +46,37 @@ public class SignDisplay extends Display {
 	}
 
 	public static void updateSign(int levelDepth, int x, int y, List<String> lines) {
+		updateSign(levelDepth, x, y, lines, true);
+	}
+
+	/**
+	 * @param share Whether to send the change to the other players in multiplayer.
+	 */
+	public static void updateSign(int levelDepth, int x, int y, List<String> lines, boolean share) {
 		signTexts.put(new AbstractMap.SimpleImmutableEntry<>(levelDepth, new Point(x, y)), Collections.unmodifiableList(new ArrayList<>(lines)));
+		if (share) Multiplayer.onSignChanged(levelDepth, x, y, lines);
 	}
 
 	public static void removeSign(int levelDepth, int x, int y) {
+		removeSign(levelDepth, x, y, true);
+	}
+
+	public static void removeSign(int levelDepth, int x, int y, boolean share) {
 		if (signTexts.remove(new AbstractMap.SimpleImmutableEntry<>(levelDepth, new Point(x, y))) == null)
 			Logging.WORLDNAMED.warn("Sign at ({}, {}) does not exist to be removed.", x, y);
+		if (share) Multiplayer.onSignChanged(levelDepth, x, y, null);
+	}
+
+	public int getLevelDepth() {
+		return levelDepth;
+	}
+
+	public int getX() {
+		return x;
+	}
+
+	public int getY() {
+		return y;
 	}
 
 	public static @Nullable List<String> getSign(int levelDepth, int x, int y) {

@@ -1,5 +1,8 @@
 package minicraft.entity.mob;
 
+import java.io.DataInputStream;
+import java.io.DataOutputStream;
+import java.io.IOException;
 import minicraft.core.Game;
 import minicraft.core.io.Settings;
 import minicraft.core.io.Sound;
@@ -167,5 +170,19 @@ public class Creeper extends EnemyMob {
 		// Only drop items if the creeper has not exploded
 		if (!fuseLit) dropItem(1, 4 - Settings.getIdx("diff"), Items.get("Gunpowder"));
 		super.die();
+	}
+
+	@Override
+	public void writeNetState(DataOutputStream out) throws IOException {
+		super.writeNetState(out);
+		out.writeInt(fuseTime);
+		out.writeBoolean(fuseLit);
+	}
+
+	@Override
+	public void readNetState(DataInputStream in) throws IOException {
+		super.readNetState(in);
+		fuseTime = in.readInt();
+		fuseLit = in.readBoolean();
 	}
 }

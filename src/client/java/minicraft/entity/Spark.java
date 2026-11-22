@@ -1,5 +1,8 @@
 package minicraft.entity;
 
+import java.io.DataInputStream;
+import java.io.DataOutputStream;
+import java.io.IOException;
 import minicraft.core.Game;
 import minicraft.entity.mob.AirWizard;
 import minicraft.entity.mob.Player;
@@ -88,5 +91,17 @@ public class Spark extends Entity {
 	 */
 	public String getData() {
 		return owner.eid + "";
+	}
+
+	@Override
+	public void writeNetState(DataOutputStream out) throws IOException {
+		super.writeNetState(out);
+		out.writeInt(time);
+	}
+
+	@Override
+	public void readNetState(DataInputStream in) throws IOException {
+		super.readNetState(in);
+		time = in.readInt();
 	}
 }

@@ -1,5 +1,8 @@
 package minicraft.entity.mob;
 
+import java.io.DataInputStream;
+import java.io.DataOutputStream;
+import java.io.IOException;
 import minicraft.core.Game;
 import minicraft.core.Renderer;
 import minicraft.entity.Direction;
@@ -310,5 +313,27 @@ public abstract class Mob extends Entity {
 	 */
 	public int calculateEntityDamage(Entity attacker, int damage) {
 		return damage;
+	}
+
+	@Override
+	public void writeNetState(DataOutputStream out) throws IOException {
+		super.writeNetState(out);
+		out.writeByte(dir.ordinal());
+		out.writeInt(walkDist);
+		out.writeShort(hurtTime);
+		out.writeInt(health);
+	}
+
+	@Override
+	public void readNetState(DataInputStream in) throws IOException {
+		super.readNetState(in);
+		dir = Direction.values[in.readByte()];
+		walkDist = in.readInt();
+		hurtTime = in.readShort();
+		health = in.readInt();
+	}
+
+	public int getHurtTime() {
+		return hurtTime;
 	}
 }

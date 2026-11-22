@@ -7,6 +7,7 @@ import minicraft.entity.mob.Player;
 import minicraft.level.Level;
 import minicraft.level.tile.Tiles;
 import minicraft.network.Analytics;
+import minicraft.network.Multiplayer;
 import minicraft.saveload.Load;
 import minicraft.saveload.Version;
 import minicraft.screen.Display;
@@ -30,7 +31,7 @@ public class Game {
 	public static InputHandler input; // Input used in Game, Player, and just about all the *Menu classes.
 	public static Player player;
 
-	public static List<String> notifications = new ArrayList<>();
+	public static List<String> notifications = new Multiplayer.NotificationList();
 
 	public static int MAX_FPS;
 
@@ -39,6 +40,7 @@ public class Game {
 	static final ArrayDeque<Display> displayQuery = new ArrayDeque<>();
 
 	public static void setDisplay(@Nullable Display display) {
+		if (display != null && Multiplayer.redirectDisplay(display)) return; // Belongs to a remote player.
 		if (display == null)
 			displayQuery.clear();
 		else

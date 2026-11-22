@@ -1,5 +1,6 @@
 package minicraft.saveload;
 
+import minicraft.network.Multiplayer;
 import minicraft.core.Game;
 import minicraft.core.Renderer;
 import minicraft.core.Updater;
@@ -106,6 +107,7 @@ public class Save {
 		writePlayer("Player", Game.player);
 		writeInventory("Inventory", Game.player);
 		writeEntities("Entities");
+		Multiplayer.onWorldSaved();
 
 		WorldSelectDisplay.updateWorlds();
 

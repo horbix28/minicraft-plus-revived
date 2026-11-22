@@ -1,5 +1,8 @@
 package minicraft.entity.mob;
 
+import java.io.DataInputStream;
+import java.io.DataOutputStream;
+import java.io.IOException;
 import minicraft.core.io.Settings;
 import minicraft.entity.Direction;
 import minicraft.gfx.Screen;
@@ -84,5 +87,17 @@ public class Sheep extends PassiveMob {
 		dropItem(min, max, Items.get("Raw Beef"));
 
 		super.die();
+	}
+
+	@Override
+	public void writeNetState(DataOutputStream out) throws IOException {
+		super.writeNetState(out);
+		out.writeBoolean(cut);
+	}
+
+	@Override
+	public void readNetState(DataInputStream in) throws IOException {
+		super.readNetState(in);
+		cut = in.readBoolean();
 	}
 }

@@ -1,5 +1,13 @@
 package minicraft.entity.mob;
 
+import java.util.ArrayList;
+import minicraft.item.SummonItem;
+import minicraft.entity.furniture.Spawner;
+import minicraft.entity.furniture.DungeonChest;
+import minicraft.network.Multiplayer;
+import java.io.DataInputStream;
+import java.io.DataOutputStream;
+import java.io.IOException;
 import minicraft.core.Game;
 import minicraft.core.Updater;
 import minicraft.core.World;
@@ -504,14 +512,19 @@ public class Player extends Mob implements ItemHolder, ClientTickable {
 					}
 				}
 
-				level.dropItem(x, y, drop);
+				dropToWorld(drop);
 			}
 
-			if ((activeItem == null || !activeItem.used_pending) && (input.inputPressed("attack")) && stamina != 0 && onFallDelay <= 0) { // This only allows attacks when such action is possible.
+			if ((activeItem == null || !activeItem.used_pending) && !isMultiplayerActionPending() && (input.inputPressed("attack")) && stamina != 0 && onFallDelay <= 0) { // This only allows attacks when such action is possible.
 				if (!potioneffects.containsKey(PotionType.Energy)) stamina--;
 				staminaRecharge = 0;
 
-				attack();
+				if (Multiplayer.isClient() && attackNeedsHost()) {
+					// The host performs world interactions and sends back the result.
+					playAttackAnimation();
+					Multiplayer.getClient().sendAction(0);
+				} else
+					attack();
 			}
 
 			if ((input.inputPressed("menu") || input.inputPressed("craft")) && activeItem != null) {
@@ -519,10 +532,10 @@ public class Player extends Mob implements ItemHolder, ClientTickable {
 				if (activeItem instanceof StackableItem) {
 					StackableItem stackable = (StackableItem) activeItem;
 					if (stackable.count > 0) {
-						getLevel().dropItem(x, y, stackable.copy());
+						dropToWorld(stackable.copy());
 					}
 				} else if (returned <= 0) {
-					getLevel().dropItem(x, y, activeItem);
+					dropToWorld(activeItem);
 				}
 
 				activeItem = null;
@@ -547,7 +560,7 @@ public class Player extends Mob implements ItemHolder, ClientTickable {
 					return;
 				}
 
-				if (input.inputDown("quicksave") && !Updater.saving) {
+				if (input.inputDown("quicksave") && !Updater.saving && !Multiplayer.isClient()) {
 					Updater.saving = true;
 					LoadingDisplay.setPercentage(0);
 					new Save(WorldSelectDisplay.getWorldName());
@@ -559,17 +572,27 @@ public class Player extends Mob implements ItemHolder, ClientTickable {
 					}
 				}
 
-				if (input.inputPressed("pickup") && (activeItem == null || !activeItem.used_pending)) {
-					if (!(activeItem instanceof PowerGloveItem)) { // If you are not already holding a power glove (aka in the middle of a separate interaction)...
-						prevItem = activeItem; // Then save the current item...
+				if (input.inputPressed("pickup") && (activeItem == null || !activeItem.used_pending) && !isMultiplayerActionPending()) {
+					if (Multiplayer.isClient()) {
 						if (isFishing) {
 							isFishing = false;
 							fishingTicks = maxFishingTicks;
 						}
-						activeItem = new PowerGloveItem(); // and replace it with a power glove.
+						walkDist += 8;
+						attackDir = dir;
+						Multiplayer.getClient().sendAction(1);
+					} else {
+						if (!(activeItem instanceof PowerGloveItem)) { // If you are not already holding a power glove (aka in the middle of a separate interaction)...
+							prevItem = activeItem; // Then save the current item...
+							if (isFishing) {
+								isFishing = false;
+								fishingTicks = maxFishingTicks;
+							}
+							activeItem = new PowerGloveItem(); // and replace it with a power glove.
+						}
+						attack(); // Attack (with the power glove)
+						resolveHeldItem();
 					}
-					attack(); // Attack (with the power glove)
-					resolveHeldItem();
 				}
 			}
 
@@ -590,10 +613,10 @@ public class Player extends Mob implements ItemHolder, ClientTickable {
 				int returned = inventory.add(0, prevItem); // Then add that previous item to your inventory so it isn't lost.
 				if (prevItem instanceof StackableItem) {
 					if (((StackableItem) prevItem).count > 0) {
-						getLevel().dropItem(x, y, prevItem.copy());
+						dropToWorld(prevItem.copy());
 					}
 				} else if (returned == 0) {
-					getLevel().dropItem(x, y, prevItem);
+					dropToWorld(prevItem);
 				}
 			} // If something other than a power glove is being held, but the previous item is null, then nothing happens; nothing added to inventory, and current item remains as the new one.
 		} else
@@ -780,7 +803,7 @@ public class Player extends Mob implements ItemHolder, ClientTickable {
 						if (Items.get(itemData).equals(Items.get("Raw Fish"))) {
 							AchievementsDisplay.setAchievement("minicraft.achievement.fish", true);
 						}
-						level.dropItem(x, y, Items.get(itemData));
+						dropToWorld(Items.get(itemData));
 						caught = true;
 						break; // Don't let people catch more than one thing with one use
 					}
@@ -806,6 +829,11 @@ public class Player extends Mob implements ItemHolder, ClientTickable {
 	private boolean use(Rectangle area) {
 		List<Entity> entities = level.getEntitiesInRect(area); // Gets the entities within the 4 points
 		for (Entity e : entities) {
+			if (Multiplayer.isClient() && (e instanceof DungeonChest || e instanceof Spawner)) {
+				// These change the world when used, so the host has to do it.
+				Multiplayer.getClient().sendAction(2);
+				return true;
+			}
 			if (e instanceof Furniture && ((Furniture) e).use(this))
 				return true; // If the entity is not the player, then call it's use method, and return the result. Only some furniture classes use this.
 		}
@@ -1129,10 +1157,21 @@ public class Player extends Mob implements ItemHolder, ClientTickable {
 	 */
 	@Override
 	public void die() {
-		Analytics.SinglePlayerDeath.ping();
-
 		score -= score / 3; // Subtracts score penalty (minus 1/3 of the original score)
 		resetMultiplier();
+
+		if (Multiplayer.isClient()) {
+			// The host creates the death chest in the shared world.
+			List<Item> items = new ArrayList<>(inventory.getItems());
+			if (activeItem != null) items.add(activeItem);
+			if (curArmor != null) items.add(curArmor);
+			Multiplayer.getClient().sendDeath(items);
+			Sound.play("death");
+			super.die();
+			return;
+		}
+
+		Analytics.SinglePlayerDeath.ping();
 
 		// Make death chest
 		DeathChest dc = new DeathChest(this);
@@ -1251,11 +1290,91 @@ public class Player extends Mob implements ItemHolder, ClientTickable {
 			int returned = inventory.add(0, item);
 			if (item instanceof StackableItem) {
 				if (((StackableItem) item).count > 0) {
-					getLevel().dropItem(x, y, item);
+					dropToWorld(item);
 				}
 			} else if (returned == 0) {
-				getLevel().dropItem(x, y, item);
+				dropToWorld(item);
 			}
+		}
+	}
+
+	// Multiplayer: caches to avoid re-creating items on every state packet.
+	private String netActiveName = "", netAttackName = "";
+
+	@Override
+	public void writeNetState(DataOutputStream out) throws IOException {
+		super.writeNetState(out);
+		out.writeByte(attackTime);
+		out.writeByte(attackDir.ordinal());
+		out.writeBoolean(isFishing);
+		out.writeInt(shirtColor);
+		out.writeShort(onFallDelay);
+		out.writeUTF(activeItem == null ? "" : activeItem.getName());
+		out.writeUTF(attackItem == null ? "" : attackItem.getName());
+	}
+
+	@Override
+	public void readNetState(DataInputStream in) throws IOException {
+		super.readNetState(in);
+		attackTime = in.readByte();
+		attackDir = Direction.values[in.readByte()];
+		isFishing = in.readBoolean();
+		shirtColor = in.readInt();
+		onFallDelay = in.readShort();
+		String active = in.readUTF();
+		if (!active.equals(netActiveName)) {
+			netActiveName = active;
+			activeItem = active.isEmpty() ? null : Items.get(active, true);
+		}
+		String attack = in.readUTF();
+		if (!attack.equals(netAttackName)) {
+			netAttackName = attack;
+			attackItem = attack.isEmpty() ? null : Items.get(attack, true);
+		}
+	}
+
+	/** Multiplayer: lets the host run an attack/interaction on behalf of a remote player. */
+	public void performRemoteAttack(boolean powerGlove) {
+		if (powerGlove) {
+			if (!(activeItem instanceof PowerGloveItem)) {
+				prevItem = activeItem;
+				activeItem = new PowerGloveItem();
+			}
+			attack();
+			resolveHeldItem();
+		} else
+			attack();
+	}
+
+	/** Drops an item at the player's position; on a multiplayer client, the host does that. */
+	private void dropToWorld(Item item) {
+		if (Multiplayer.isClient()) Multiplayer.getClient().sendDrop(item);
+		else if (level != null) level.dropItem(x, y, item);
+	}
+
+	private static boolean isMultiplayerActionPending() {
+		return Multiplayer.isClient() && Multiplayer.getClient().isActionPending();
+	}
+
+	/** Multiplayer: lets the host use the furniture in front of a remote player. */
+	public void performRemoteUse() {
+		use();
+	}
+
+	/** Multiplayer: whether a held item has to be used on the host, or can be used locally. */
+	public boolean attackNeedsHost() {
+		return activeItem == null || activeItem.interactsWithWorld() || activeItem instanceof SummonItem;
+	}
+
+	/** Multiplayer: plays the local attack animation without affecting the world. */
+	public void playAttackAnimation() {
+		walkDist += 8;
+		attackDir = dir;
+		attackItem = activeItem;
+		attackTime = activeItem != null && !activeItem.canAttack() ? 10 : 5;
+		if (isFishing) {
+			isFishing = false;
+			fishingTicks = maxFishingTicks;
 		}
 	}
 }

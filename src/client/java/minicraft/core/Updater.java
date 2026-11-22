@@ -6,6 +6,7 @@ import minicraft.core.io.Sound;
 import minicraft.entity.furniture.Bed;
 import minicraft.entity.mob.Player;
 import minicraft.level.Level;
+import minicraft.network.Multiplayer;
 import minicraft.level.tile.Tile;
 import minicraft.level.tile.Tiles;
 import minicraft.saveload.Save;
@@ -92,6 +93,16 @@ public class Updater extends Game {
 	// VERY IMPORTANT METHOD!! Makes everything keep happening.
 	// In the end, calls menu.tick() if there's a menu, or level.tick() if no menu.
 	public static void tick() {
+		Multiplayer.tickStart();
+		Level hostLevel = levels[currentLevel];
+		int ticksBefore = hostLevel == null ? 0 : hostLevel.getTickCounter();
+		tickGame();
+		Level tickedLevel = levels[currentLevel];
+		boolean ticked = hostLevel != null && tickedLevel == hostLevel && hostLevel.getTickCounter() != ticksBefore;
+		Multiplayer.tickEnd(tickedLevel, ticked);
+	}
+
+	private static void tickGame() {
 
 		if (input.getMappedKey("FULLSCREEN").isClicked()) {
 			Updater.FULLSCREEN = !Updater.FULLSCREEN;
@@ -148,7 +159,7 @@ public class Updater extends Game {
 		if (!paused)
 			asTick++;
 		if (asTick > astime) {
-			if ((boolean) Settings.get("autosave") && !gameOver && player.health > 0) {
+			if ((boolean) Settings.get("autosave") && !gameOver && player.health > 0 && !Multiplayer.isClient()) {
 
 				new Save(WorldSelectDisplay.getWorldName());
 			}
@@ -177,6 +188,16 @@ public class Updater extends Game {
 		// This is the general action statement thing! Regulates menus, mostly.
 		if (!Renderer.canvas.hasFocus()) {
 			input.releaseAll();
+			if (Multiplayer.isOnline() && Renderer.readyToRenderGameplay) {
+				// The shared world must keep running while the window is in the background.
+				paused = false;
+				gameTime++;
+				if (currentDisplay == null && player != null) player.tick();
+				if (level != null) {
+					level.tick(true);
+					Tile.tickCount++;
+				}
+			}
 		}
 		if (Renderer.canvas.hasFocus()) {
 			gameTime++;
@@ -191,6 +212,14 @@ public class Updater extends Game {
 					player.tick(); // It is CRUCIAL that the player is ticked HERE, before the menu is ticked. I'm not quite sure why... the menus break otherwise, though.
 				currentDisplay.tick(input);
 				paused = true;
+				if (Multiplayer.isOnline() && Renderer.readyToRenderGameplay) {
+					// There is no pausing in multiplayer; the world keeps running behind menus.
+					paused = false;
+					if (level != null && levels[currentLevel] == level) {
+						level.tick(true);
+						Tile.tickCount++;
+					}
+				}
 			} else {
 				// No menu, currently.
 				paused = false;
@@ -339,6 +368,7 @@ public class Updater extends Game {
 	}
 
 	public static void notifyAll(String msg, int notetick) {
+		Multiplayer.onNotifyAll(msg);
 		msg = Localization.getLocalized(msg);
 		notifications.add(msg);
 		Updater.notetick = notetick;

@@ -1,5 +1,6 @@
 package minicraft.screen;
 
+import minicraft.network.Multiplayer;
 import com.studiohartman.jamepad.ControllerButton;
 import minicraft.core.Game;
 import minicraft.core.Renderer;
@@ -343,11 +344,13 @@ public class ContainerDisplay extends Display {
 						from.remove(fromSel);
 					}
 					update();
+					Multiplayer.onChestChanged(chest);
 				} else {
 					int moved = to.add(toSel, toItem);
 					if (moved == 1) {
 						from.remove(fromSel);
 						update();
+						Multiplayer.onChestChanged(chest);
 					}
 				}
 			}

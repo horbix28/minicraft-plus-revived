@@ -1,5 +1,6 @@
 package minicraft.screen;
 
+import minicraft.network.Multiplayer;
 import minicraft.core.Game;
 import minicraft.core.Renderer;
 import minicraft.core.VersionInfo;
@@ -40,9 +41,13 @@ public class TitleDisplay extends Display {
 					if (WorldSelectDisplay.getWorldNames().size() > 0)
 						Game.setDisplay(new Display(true, new Menu.Builder(false, 2, RelPos.CENTER,
 							new SelectEntry("minicraft.displays.title.play.load_world", () -> Game.setDisplay(new WorldSelectDisplay())),
-							new SelectEntry("minicraft.displays.title.play.new_world", () -> Game.setDisplay(new WorldGenDisplay()))
+							new SelectEntry("minicraft.displays.title.play.new_world", () -> Game.setDisplay(new WorldGenDisplay())),
+							new SelectEntry("minicraft.displays.title.play.join_world", () -> Game.setDisplay(new MultiplayerDisplay()))
 						).createMenu()));
-					else Game.setDisplay(new WorldGenDisplay());
+					else Game.setDisplay(new Display(true, new Menu.Builder(false, 2, RelPos.CENTER,
+						new SelectEntry("minicraft.displays.title.play.new_world", () -> Game.setDisplay(new WorldGenDisplay())),
+						new SelectEntry("minicraft.displays.title.play.join_world", () -> Game.setDisplay(new MultiplayerDisplay()))
+					).createMenu()));
 				}),
 				new SelectEntry("minicraft.display.options_display", () -> Game.setDisplay(new OptionsMainMenuDisplay())),
 				new SelectEntry("minicraft.displays.skin", () -> Game.setDisplay(new SkinDisplay())),
@@ -66,6 +71,7 @@ public class TitleDisplay extends Display {
 	@Override
 	public void init(Display parent) {
 		super.init(null); // The TitleScreen never has a parent.
+		Multiplayer.shutdown(); // Leaving any world also leaves multiplayer.
 
 		Renderer.readyToRenderGameplay = false;
 

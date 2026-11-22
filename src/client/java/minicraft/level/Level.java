@@ -1,5 +1,8 @@
 package minicraft.level;
 
+import minicraft.level.tile.entity.SignTileEntity;
+import minicraft.entity.particle.Particle;
+import minicraft.network.Multiplayer;
 import minicraft.core.Game;
 import minicraft.core.Updater;
 import minicraft.core.io.Localization;
@@ -378,8 +381,33 @@ public class Level {
 		}
 	}
 
+	private int tickCounter = 0;
+
+	/** Increases on every tick of this level; used to find out whether a level was ticked. */
+	public int getTickCounter() {
+		return tickCounter;
+	}
+
+	/**
+	 * Multiplayer (client): removes an entity right away instead of on the next tick,
+	 * so that an entity with the same id can be added again.
+	 */
+	public void removeNow(Entity entity) {
+		entitiesToAdd.remove(entity);
+		entitiesToRemove.remove(entity);
+		entity.remove(this);
+		synchronized (entityLock) {
+			entities.remove(entity);
+		}
+		if (entity instanceof Player)
+			players.remove(entity);
+	}
+
 	public void tick(boolean fullTick) {
 		int count = 0;
+		tickCounter++;
+		// On a multiplayer client, the host simulates the world. Only local effects are ticked here.
+		boolean client = Multiplayer.isClient();
 
 		while (entitiesToAdd.size() > 0) {
 			Entity entity = entitiesToAdd.get(0);
@@ -403,14 +431,15 @@ public class Level {
 		if (fullTick) {
 			// This prevents any entity (or tile) tick action from happening on a server level with no players.
 
-			for (int i = 0; i < w * h / 50; i++) {
+			for (int i = 0; !client && i < w * h / 50; i++) {
 				int xt = random.nextInt(w);
 				int yt = random.nextInt(w);
 				getTile(xt, yt).tick(this, xt, yt);
 			}
 
 			// Entity loop
-			for (Entity e : entities) {
+			for (Entity e : getEntityArray()) {
+				if (client && !(e instanceof Particle || e instanceof SignTileEntity)) continue;
 				tickEntity(e);
 				if (e instanceof Mob) count++;
 			}
@@ -433,7 +462,7 @@ public class Level {
 
 		mobCount = count;
 
-		if (fullTick && count < maxMobCount)
+		if (fullTick && !client && count < maxMobCount)
 			trySpawn();
 	}
 
@@ -588,9 +617,11 @@ public class Level {
 	public void setTile(int x, int y, Tile t, int dataVal) {
 		if (x < 0 || y < 0 || x >= w || y >= h) return;
 
+		boolean changed = tiles[x + y * w] != t.id || data[x + y * w] != (short) dataVal;
 		tiles[x + y * w] = t.id;
 		data[x + y * w] = (short) dataVal;
 		t.onTileSet(this, x, y);
+		if (changed) Multiplayer.onTileChanged(this, x, y);
 	}
 
 	public int getData(int x, int y) {
@@ -600,7 +631,9 @@ public class Level {
 
 	public void setData(int x, int y, int val) {
 		if (x < 0 || y < 0 || x >= w || y >= h) return;
+		if (data[x + y * w] == (short) val) return;
 		data[x + y * w] = (short) val;
+		Multiplayer.onTileChanged(this, x, y);
 	}
 
 	public void add(Entity e) {

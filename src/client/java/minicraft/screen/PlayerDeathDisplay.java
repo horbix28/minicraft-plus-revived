@@ -1,5 +1,6 @@
 package minicraft.screen;
 
+import minicraft.network.Multiplayer;
 import minicraft.core.Game;
 import minicraft.core.World;
 import minicraft.core.io.Localization;
@@ -34,13 +35,24 @@ public class PlayerDeathDisplay extends Display {
 			}));
 		}
 
-		entries.add(new SelectEntry("minicraft.displays.player_death.save_quit", () -> {
-			new Save(WorldSelectDisplay.getWorldName());
-			Game.setDisplay(new TitleDisplay());
-		}));
+		if (Multiplayer.isClient()) {
+			entries.add(new SelectEntry("minicraft.displays.pause.disconnect", () -> {
+				World.onWorldExits();
+				Game.setDisplay(new TitleDisplay());
+			}));
+		} else {
+			entries.add(new SelectEntry("minicraft.displays.player_death.save_quit", () -> {
+				new Save(WorldSelectDisplay.getWorldName());
+				World.onWorldExits();
+				Game.setDisplay(new TitleDisplay());
+			}));
 
-		if (!Game.isMode("minicraft.settings.mode.hardcore")) {
-			entries.add(new SelectEntry("minicraft.displays.player_death.quit", () -> Game.setDisplay(new TitleDisplay())));
+			if (!Game.isMode("minicraft.settings.mode.hardcore")) {
+				entries.add(new SelectEntry("minicraft.displays.player_death.quit", () -> {
+					World.onWorldExits();
+					Game.setDisplay(new TitleDisplay());
+				}));
+			}
 		}
 
 		menus = new Menu[] {
