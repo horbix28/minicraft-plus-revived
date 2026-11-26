@@ -290,13 +290,18 @@ public class MultiplayerClient {
 	}
 
 	public void sendDrop(Item item) {
-		if (item == null) return;
-		Player p = Game.player;
+		if (Game.player == null) return;
+		sendDrop(item, Game.player.x, Game.player.y);
+	}
+
+	/** Lets the host drop an item into the world at the given position on this player's level. */
+	public void sendDrop(Item item, int x, int y) {
+		if (item == null || conn == null) return;
 		Packet.Builder b = new Packet.Builder(Packet.C_DROP);
 		try {
 			b.writeUTF(item.getData());
-			b.writeInt(p.x);
-			b.writeInt(p.y);
+			b.writeInt(x);
+			b.writeInt(y);
 		} catch (IOException ignored) {
 		}
 		conn.send(b);

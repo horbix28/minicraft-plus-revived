@@ -1,5 +1,6 @@
 package minicraft.level;
 
+import org.jetbrains.annotations.Nullable;
 import minicraft.level.tile.entity.SignTileEntity;
 import minicraft.entity.particle.Particle;
 import minicraft.network.Multiplayer;
@@ -515,7 +516,14 @@ public class Level {
 			dropItem(x, y, i);
 	}
 
+	@Nullable
 	public ItemEntity dropItem(int x, int y, Item i) {
+		if (Multiplayer.isClient()) {
+			// The host owns the world; a local item entity would only exist on this client.
+			Multiplayer.getClient().sendDrop(i, x, y);
+			return null;
+		}
+
 		int ranx, rany;
 
 		do {
