@@ -1,5 +1,7 @@
 package minicraft.network;
 
+import minicraft.entity.mob.Player;
+import minicraft.core.Game;
 import minicraft.core.io.Localization;
 import minicraft.entity.Entity;
 import minicraft.entity.furniture.Chest;
@@ -157,11 +159,63 @@ public final class Multiplayer {
 	// ---------------------------------------------------------------------------------------------
 	// Redirection of effects that happen while the host executes an action of a remote player.
 
-	/** @return true if the sound was sent to a remote player instead of being played here. */
+	/** Sounds are heard by players on the same level within about this distance (in pixels). */
+	private static final int HEARING_RANGE_X = 24 * 16, HEARING_RANGE_Y = 18 * 16;
+
+	// Where the sounds played right now come from (on the host), e.g. the entity being ticked.
+	@Nullable
+	private static Level soundLevel = null;
+	private static int soundX, soundY;
+
+	/** Sets the origin of sounds played until {@link #clearSoundSource()} is called. */
+	public static void setSoundSource(Level level, int x, int y) {
+		soundLevel = level;
+		soundX = x;
+		soundY = y;
+	}
+
+	public static void clearSoundSource() {
+		soundLevel = null;
+	}
+
+	static boolean inHearingRange(Level level, int x, int y, @Nullable Level otherLevel, int otherX, int otherY) {
+		return level == otherLevel && Math.abs(x - otherX) <= HEARING_RANGE_X && Math.abs(y - otherY) <= HEARING_RANGE_Y;
+	}
+
+	/**
+	 * On the host, world sounds are positional: they are sent to every player near their origin,
+	 * and only played here if the host is near as well.
+	 * @return true if the sound must not be played on this game.
+	 */
 	public static boolean redirectSound(String key) {
-		if (executingFor == null) return false;
-		executingFor.sendSound(key);
-		return true;
+		if (server == null || !server.isRunning()) return false;
+
+		Level level;
+		int x, y;
+		if (executingFor != null && executingFor.player != null) {
+			// Caused by a remote player's action.
+			level = executingFor.player.getLevel();
+			x = executingFor.player.x;
+			y = executingFor.player.y;
+			if (level == null) {
+				executingFor.sendSound(key);
+				return true;
+			}
+		} else if (soundLevel != null) {
+			level = soundLevel;
+			x = soundX;
+			y = soundY;
+		} else if (Game.getDisplay() == null && Game.player != null && Game.player.getLevel() != null) {
+			// Caused by the host's own player.
+			level = Game.player.getLevel();
+			x = Game.player.x;
+			y = Game.player.y;
+		} else
+			return false; // Menu sounds etc. are only for the host.
+
+		server.sendSoundNear(key, level, x, y);
+		Player host = Game.player;
+		return host == null || host.isRemoved() || !inHearingRange(level, x, y, host.getLevel(), host.x, host.y);
 	}
 
 	/** @return true if the notification was sent to a remote player instead of being shown here. */

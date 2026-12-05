@@ -374,7 +374,12 @@ public class Level {
 		}
 
 		if (entity != Game.player) { // Player is ticked separately, others are ticked on server
-			entity.tick(); /// The main entity tick call.
+			Multiplayer.setSoundSource(this, entity.x, entity.y); // Sounds come from this entity.
+			try {
+				entity.tick(); /// The main entity tick call.
+			} finally {
+				Multiplayer.clearSoundSource();
+			}
 		}
 
 		if (entity.isRemoved() || entity.getLevel() != this) {
@@ -435,7 +440,9 @@ public class Level {
 			for (int i = 0; !client && i < w * h / 50; i++) {
 				int xt = random.nextInt(w);
 				int yt = random.nextInt(w);
+				Multiplayer.setSoundSource(this, xt * 16 + 8, yt * 16 + 8);
 				getTile(xt, yt).tick(this, xt, yt);
+				Multiplayer.clearSoundSource();
 			}
 
 			// Entity loop

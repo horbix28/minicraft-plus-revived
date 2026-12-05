@@ -234,6 +234,15 @@ public class MultiplayerServer {
 		}
 	}
 
+	/** Sends a sound to all players that are near its origin. */
+	void sendSoundNear(String key, Level level, int x, int y) {
+		for (Session s : sessions) {
+			if (s.player == null || !s.alive) continue;
+			if (Multiplayer.inHearingRange(level, x, y, World.levels[s.levelIdx], s.player.x, s.player.y))
+				s.sendSound(key);
+		}
+	}
+
 	public void notifyAll(String key) {
 		Packet.Builder p = new Packet.Builder(Packet.NOTIFY);
 		try {
